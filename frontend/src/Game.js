@@ -481,6 +481,7 @@ export default function Game({ onExitToMenu }) {
       const anyAlive = s.players.some(o => o && o.alive);
       if (!anyAlive) {
         s.gameOver = true;
+        document.exitPointerLock?.();
         setOverlay({ gameOver: true, paused: false, dialog: null, finalWave: s.wave, finalKills: s.kills, upgrades: null, muted: audioRef.current?.muted, p2Joined: s.players[1] !== null, p2Hint: false });
       }
     }
@@ -567,6 +568,20 @@ export default function Game({ onExitToMenu }) {
     const onKey = (e, down) => {
       const k = e.key.toLowerCase();
       s.keys[k] = down;
+      // ALT toggles pointer-lock so the user can free the cursor while held
+      if (k === "alt") {
+        e.preventDefault();
+        if (down) {
+          if (document.pointerLockElement === canvas) document.exitPointerLock?.();
+          canvas.style.cursor = "default";
+        } else {
+          canvas.style.cursor = "";
+          if (!s.paused && !s.gameOver && !s.pendingUpgrade) {
+            canvas.requestPointerLock?.();
+          }
+        }
+        return;
+      }
       if (down) {
         startAudio();
         if (["arrowup","arrowdown","arrowleft","arrowright"].includes(k) || e.key === " ") e.preventDefault();
@@ -579,6 +594,8 @@ export default function Game({ onExitToMenu }) {
         if (k === "p" && !s.gameOver && !s.pendingUpgrade) {
           s.paused = !s.paused;
           setOverlay((o) => ({ ...o, paused: s.paused }));
+          if (s.paused) document.exitPointerLock?.();
+          else if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
         }
         if (k === "m") {
           const m = !audioRef.current.muted;
@@ -831,6 +848,7 @@ export default function Game({ onExitToMenu }) {
         const pool = [...UPGRADES_POOL].sort(() => Math.random() - 0.5);
         audioRef.current?.upgrade();
         setOverlay((o) => ({ ...o, upgrades: pool.slice(0, 3) }));
+        document.exitPointerLock?.();
       }
     }
 
