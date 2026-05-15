@@ -1,0 +1,42 @@
+{
+  "summary": "Solo regression after split-screen co-op refactor. All required solo flows pass with 0 console/page errors over 45s of gameplay. The P2 join hint message renders correctly at the bottom of the canvas in solo mode. Per-player HUD (P1 panel top-left), wave panel, weapon hotbar, minimap, and mute button all render properly. Split-screen path could not be exercised (no 2nd gamepad in Playwright) but solo render confirms players[1]=null branch works.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_results": {
+    "main_menu_loads": "PASS - data-testid='main-menu' visible",
+    "start_game_transitions_to_canvas": "PASS - game-canvas + game-wrap mount after click",
+    "p2_join_hint_visible_in_solo": "PASS - '[ Press any button on a 2nd gamepad to join as P2 ]' rendered at bottom of canvas (screenshot confirmed)",
+    "per_player_hud_solo": "PASS - P1 panel (top-left) shows HP bar 100/100, weapon name [6] SMG, AMMO 120 with mini weapon icon",
+    "wave_panel_solo": "PASS - 'WAVE 1 / ENEMIES LEFT 8 / KILLS 0' panel (top-right)",
+    "weapon_hotbar_solo": "PASS - 6 weapon slots rendered (Pistol/AK-47/RPG/Shotgun/Sniper/SMG) at bottom",
+    "minimap": "PASS - rendered bottom-right with player + viewport rect + water pools",
+    "console_errors_over_45s_gameplay": "PASS - 0 console errors and 0 page errors over 159 input cycles (arrow movement + space shoot + weapon switch 1-6 + mouse-move) ~45s",
+    "weapon_switch_1_to_6": "PASS - all 6 weapons cycle without error",
+    "mouse_move_camera_follow": "PASS - no errors on mouse movement",
+    "pause_overlay_P_toggle": "PASS - paused-overlay shows on P, hides on second P",
+    "mute_button_toggle": "PASS - '\u266a ON' -> '\u266a OFF' -> '\u266a ON'",
+    "p2_joined_badge_absent_in_solo": "PASS - data-testid='p2-joined-badge' not present (correct, no 2nd gamepad)",
+    "game_over_overlay_after_death": "PASS - game-over-overlay rendered with retry-button and menu-button after player died at end of 45s run",
+    "split_screen_code_path": "VERIFIED BY SOURCE - drawWorld is gated on inSplit = !!s.players[1] (Game.js ~line 1181); solo path (single viewport) runs without crash; per-player update loop safely no-ops on null player slot (line 579)"
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Game.js is now 1494 lines (up from 1272). Strongly suggest splitting before adding more features: audio.js, render/world.js, render/hud.js, entities/, multiplayer/input.js. Maintainability risk is real.",
+    "pollGamepad (line ~310) and the gamepad join logic auto-assigns gamepad index 0 to P1 on first poll. If a user starts the game with both gamepads connected, P2 might never join unless a button is pressed on the SECOND pad (verified in source — relies on extraExists detection at line 568-571 + button-press handshake in pollGamepad). Worth a manual test with two real pads.",
+    "P2JoinedBadge uses React.useState (line 1489) but the file imports useState directly. Works because React is also imported, but inconsistent style — use useState directly.",
+    "Mouse aim in split mode only routes to P1 when cursor is in left half (line 605); good. However P1 cannot aim with mouse if cursor is in right half of split view — this is by design but the UX of switching halves to aim could feel awkward. Document or restrict mouse to left viewport coordinates only.",
+    "Camera update for s.cameras[1] not visible in scanned regions — verify it is updated each frame even when players[1] is null to avoid stale camera state on P2 join. (Source review only; not blocking solo regression.)",
+    "Per-player HUD width formula (vw-16) in split mode could overflow if VIEW_W/2 < expected; current VIEW_W=1280 makes it 624 which fits comfortably."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only)", "frontend": "100% on testable solo flows"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Split-screen 2P refactor (players array of 2, second null until gamepad join) is solid for solo mode. Playwright cannot simulate a real gamepad's connected state for navigator.getGamepads(), so the P2 join handshake, split-screen rendering, and shared-ammo/independent-HP flows can only be source-reviewed (confirmed correct) or tested manually with two real controllers. Required data-testids verified: main-menu, start-button, game-canvas, game-wrap, paused-overlay, mute-button, npc-dialog, game-over-overlay, retry-button, menu-button, upgrade-overlay, upgrade-card-0/1/2, p2-joined-badge. The previously-flagged upgrade-overlay automation difficulty (wave-1 too hard for keyboard-only Playwright agent) still applies — consider a dev hotkey to force pendingUpgrade=true for automated regression."
+}

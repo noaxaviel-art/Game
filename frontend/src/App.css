@@ -103,6 +103,12 @@ html, body, #root {
 
 .kbd-row { display: flex; align-items: center; gap: 12px; }
 
+.coop-hint kbd {
+  color: #2af0ff;
+  border-color: #1a8aa6;
+}
+.coop-hint span { color: #2af0ff; }
+
 kbd {
   font-family: 'VT323', monospace;
   background: var(--grit);
@@ -374,3 +380,29 @@ kbd {
   letter-spacing: 2px;
 }
 .mute-btn:hover { background: var(--acid); color: var(--bg-0); }
+
+/* ---------- P2 JOINED BADGE ---------- */
+.p2-joined {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Major Mono Display', monospace;
+  font-size: 22px;
+  letter-spacing: 4px;
+  color: #2af0ff;
+  background: rgba(8, 14, 18, 0.92);
+  border: 1px solid #1a8aa6;
+  padding: 10px 24px;
+  z-index: 7;
+  text-shadow: 0 0 20px #2af0ff88;
+  box-shadow: 0 0 30px rgba(42, 240, 255, 0.25);
+  animation: p2pop 0.4s ease-out, p2fade 0.5s ease 2s forwards;
+}
+@keyframes p2pop {
+  0% { transform: translate(-50%, -20px); opacity: 0; }
+  100% { transform: translate(-50%, 0); opacity: 1; }
+}
+@keyframes p2fade {
+  to { opacity: 0; transform: translate(-50%, -10px); }
+}
