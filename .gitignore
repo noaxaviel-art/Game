@@ -112,3 +112,12 @@ Wasteland-Raider-Win64-Portable.zip
 electron/dist/Wasteland-Raider-Win64/Wasteland
 Raider.exe
 electron/dist/Wasteland-Raider-Win64-Portable.zip
+-e 
+# Environment and credential files
+.env
+.env.*
+*.env
+credentials.json
+*.pem
+*.key
+.credentials
