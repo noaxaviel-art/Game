@@ -3,62 +3,55 @@
 ## Problema original
 > "quiero el juego desde 0 con todo"
 
-Construir un juego desktop (Electron) top-down de supervivencia con TODAS las features pendientes:
-1. Pantalla Game Over con botón Reintentar ✅
-2. Barra de vida del jefe ✅
-3. Minimapa ✅
-4. Drops de munición y curación ✅
-5. Empaquetado .exe (electron-builder) ✅ (config lista)
+Juego desktop top-down survival shooter (Electron-ready) construido de cero. Todas las features pendientes implementadas.
 
 ## Arquitectura
-
 ```
 /app
-├── frontend/                 React + HTML5 Canvas (juego)
+├── frontend/
 │   └── src/
-│       ├── App.js            Menú principal + START
-│       ├── Game.js           Motor del juego (1 archivo, 1085 líneas)
-│       ├── App.css           Estilos (tema cyber-wasteland)
+│       ├── App.js     Menú + START
+│       ├── Game.js    Motor completo (1272 líneas)
+│       ├── App.css    Tema cyber-wasteland + overlays
 │       └── index.css
-└── electron/                 Wrapper desktop
-    ├── main.js               Ventana Electron
-    └── package.json          electron-builder config (NSIS, portable, AppImage, DMG)
+└── electron/
+    ├── main.js
+    └── package.json   electron-builder (NSIS + portable + AppImage + DMG)
 ```
 
-## Features implementadas (Jan 2026)
-- **Mundo**: 3200x2400 px, terreno procedural pintado en cells, 4 piscinas de agua, escombros dispersos.
-- **Jugador**: HP 100, contact damage con cooldown, hit-flash visual, dirección hacia el mouse.
-- **Carro**: rampar enemigos hace daño, HP propio (200), salida/entrada con SHIFT, daño por colisión.
-- **NPC** ("OLD MILES"): 4 líneas aleatorias con prompt [E] y dialog box temporal.
-- **Oleadas**: número de enemigos crece por oleada (6 + wave*2), tipos: raider / brute / runner.
-- **Jefe cada 5 oleadas**: HP escalable por tier, dispara abanico de 5 balas, suelta drops grandes al morir.
-- **Armas (1-6)**: Pistol(∞), AK-47, RPG (explosiva, splash 90, daño al jugador), Shotgun (6 pellets), Sniper (perforante x3), SMG. Cada arma con dmg, fireRate, spread, speed, color y munición.
-- **Drops**: corazón (curación +30) y caja (munición +35%) — caen del 35% de enemigos, garantizados entre oleadas, drop masivo al matar al jefe.
-- **HUD**:
-  - Barra HP del jugador (cambia de verde a naranja a rojo).
-  - Caja de oleada + tiempo a próxima / enemigos restantes.
-  - Barra de vida del jefe centrada arriba con tier label.
-  - Hotbar de armas en pie con slot activo highlight + munición.
-  - Minimapa esquina inferior derecha (agua, drops, enemigos, jefe, carro, NPC, jugador, viewport).
-- **Game Over overlay**: fadeIn, stats (wave + kills), botones **Retry** y **Menu**.
-- **Pausa**: tecla P, overlay grande.
-- **Controles dobles**: flechas + WASD para movimiento; click izquierdo para apuntar/disparar también.
+## Features implementadas
 
-## Empaquetado .exe
-Instrucciones completas en `/app/ELECTRON_README.md`. Build flow:
-```
+### Iteración 1 (MVP)
+- Mundo 3200x2400 con terreno procedural, agua, escombros, partículas, explosiones
+- 6 armas con stats únicos (Pistol ∞, AK-47, RPG explosiva, Shotgun pellets, Sniper perforante, SMG)
+- Oleadas + jefe cada 5 oleadas, drops (curación/munición), HUD completo + minimapa
+- Game Over con Retry, NPC con diálogos, carro rampable, pausa, doble esquema de control
+- Empaquetado electron-builder configurado
+
+### Iteración 2 (Roguelite + Audio + Variedad)
+- **Sistema de mejoras roguelite**: entre oleadas elige 1 de 3 perks aleatorios (12 perks: Vitality, Hollow Points, Trigger Finger, Adrenaline, Blood Clotting, Vampiric Rounds, Railgun Mod, Split Shot, Demolisher, Scavenger, Plating, Frost Rounds). Selección con click o teclas 1-3. HUD muestra los perks activos abajo.
+- **Audio Web Audio API sintetizado** (sin assets externos): SFX de cada arma (tono distinto), hit, death, explosion, pickup, hurt, boss roar, wave start, upgrade jingle, y música ambient drone con LFO. Botón `♪ ON/OFF` (tecla `M`).
+- **Nuevos enemigos**: Spitter (rangos, dispara proyectiles), Tank (lento pero tanque), Bomber (suicida, explota). HP escala con la oleada.
+- **4 variantes de jefe rotativas**: Tyrant (spray 5 balas), Brute Lord (cargas frontales), Sniper Warlord (mantiene distancia, dispara rápido y duro), Swarm Mother (invoca minions). Ciclan según el tier y aumentan vida cada vuelta.
+- **Auto-aim por dirección de movimiento**: el personaje apunta hacia donde camina. El mouse sigue funcionando opcionalmente como aim override (3.5s tras moverlo).
+- **Soporte de gamepad**: stick izq = movimiento, stick der = aim, A/RT = disparo, X = carro, Y = hablar, LB/RB = arma -/+, Start = pausa, DPad = movimiento. Indicador `⊕ GAMEPAD` en HUD.
+- **Sprites visibles de armas**: cada arma se dibuja con su forma (cañón, mango, mira, mira telescópica del sniper, ojiva del RPG, doble cañón del shotgun, cargador del AK/SMG, fogonazo) tanto en el personaje como en cada slot del hotbar.
+
+## Testing
+- **Iteration 1**: 100% PASS, 0 errores de consola
+- **Iteration 2**: 100% PASS en todos los flujos verificables (menú, start, mute, pause, weapon switch, 40s sin errores, sprites visibles). El flujo de upgrade requiere matar enemigos (difícil automatizar sin aim assist) — verificado en source review.
+
+## Empaquetado a .exe
+```bash
 cd /app/frontend && yarn build
 cd /app/electron && yarn install && yarn dist:win
 ```
-electron-builder genera NSIS installer + portable .exe en `/app/electron/dist/`.
-
-## Testing
-Iteration 1: 100% PASS, 0 errores en consola, todos los flujos (menu→game, pause, weapon-switch, shooting, wave-system) verificados.
+Salida en `/app/electron/dist/`. Instrucciones detalladas en `/app/ELECTRON_README.md`.
 
 ## Backlog (P1)
-- Sonidos / SFX y música ambiental
-- Más tipos de enemigos (sniper enemy, suicide bomber, helicóptero del jefe)
-- Sistema de niveles / XP / mejoras entre oleadas (roguelite light)
-- Persistir mejor récord en localStorage
-- Pantalla de victoria al alcanzar wave 50
-- Joystick / soporte gamepad
+- Sistema de currency (chatarra) + tienda con OLD MILES entre oleadas
+- Pantalla de victoria al llegar a wave 50
+- Persistir mejor récord + perks en localStorage (run anterior + meta-progression)
+- Multijugador local (split-screen con 2 gamepads)
+- Más jefes (5+) y mecánicas tipo bullet-hell para el late game
+- Refactor: dividir Game.js en módulos (audio, entities, render, hud)
