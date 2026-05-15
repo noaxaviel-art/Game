@@ -20,14 +20,15 @@
     },
     "files": [
       "main.js",
-      "../frontend/build/**/*"
+      "app-build/**/*"
     ],
     "extraMetadata": {
       "main": "main.js"
     },
     "win": {
-      "target": ["nsis", "portable"],
-      "icon": "icon.ico"
+      "target": ["portable"],
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
     },
     "mac": {
       "target": "dmg",

@@ -27,8 +27,8 @@ function createWindow() {
     // Dev mode: assumes "yarn start" is running on :3000
     win.loadURL('http://localhost:3000');
   } else {
-    // Prod: load the built React app from frontend/build/
-    win.loadFile(path.join(__dirname, '..', 'frontend', 'build', 'index.html'));
+    // Prod: load the bundled React build (placed in /app/electron/app-build/)
+    win.loadFile(path.join(__dirname, 'app-build', 'index.html'));
   }
 }
 

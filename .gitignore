@@ -108,3 +108,7 @@ credentials.json
 *.pem
 *.key
 .credentials
+Wasteland-Raider-Win64-Portable.zip
+electron/dist/Wasteland-Raider-Win64/Wasteland
+Raider.exe
+electron/dist/Wasteland-Raider-Win64-Portable.zip
