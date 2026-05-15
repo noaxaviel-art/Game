@@ -268,3 +268,109 @@ kbd {
   letter-spacing: 2px;
   margin-bottom: 6px;
 }
+
+/* ---------- UPGRADE OVERLAY ---------- */
+.upgrade-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 7, 5, 0.82);
+  backdrop-filter: blur(8px);
+  z-index: 9;
+  animation: fadeIn 0.3s ease;
+  padding: 20px;
+}
+
+.upgrade-title {
+  font-family: 'Major Mono Display', monospace;
+  font-size: 56px;
+  color: var(--acid);
+  margin: 0;
+  letter-spacing: 8px;
+  text-shadow: 3px 3px 0 #000, 0 0 40px rgba(200,255,42,0.5);
+}
+
+.upgrade-sub {
+  font-size: 20px;
+  color: var(--bone);
+  opacity: 0.7;
+  margin: 8px 0 32px;
+  letter-spacing: 2px;
+}
+
+.upgrade-cards {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.upgrade-card {
+  font-family: 'VT323', monospace;
+  width: 240px;
+  min-height: 200px;
+  background: linear-gradient(180deg, rgba(30,40,22,0.95), rgba(10,14,8,0.95));
+  border: 1px solid var(--acid-dim);
+  color: var(--bone);
+  padding: 22px 18px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  position: relative;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+  clip-path: polygon(0 8px, 8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+.upgrade-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--acid);
+  box-shadow: 0 12px 0 var(--rust-dim), 0 0 40px rgba(200,255,42,0.25);
+}
+
+.upgrade-card:active { transform: translateY(-2px); }
+
+.upgrade-name {
+  font-family: 'Major Mono Display', monospace;
+  font-size: 22px;
+  letter-spacing: 3px;
+  color: var(--acid);
+  margin-bottom: 16px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.upgrade-desc {
+  font-size: 20px;
+  line-height: 1.3;
+  flex: 1;
+}
+
+.upgrade-key {
+  margin-top: 12px;
+  font-size: 18px;
+  color: var(--rust);
+  opacity: 0.9;
+  align-self: flex-end;
+}
+
+/* ---------- MUTE BUTTON ---------- */
+.mute-btn {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'VT323', monospace;
+  font-size: 16px;
+  background: var(--hud);
+  color: var(--acid);
+  border: 1px solid var(--acid-dim);
+  padding: 4px 14px;
+  cursor: pointer;
+  z-index: 6;
+  letter-spacing: 2px;
+}
+.mute-btn:hover { background: var(--acid); color: var(--bg-0); }
