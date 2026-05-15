@@ -55,6 +55,92 @@ const WATER_POOLS = [
   { x: 2600, y: 600,  r: 220 },
 ];
 
+const ROADS = [
+  { x1: 0,    y1: 920,  x2: WORLD_W, y2: 1140, w: 110 },
+  { x1: 1500, y1: 0,    x2: 1820,    y2: WORLD_H, w: 90 },
+  { x1: 200,  y1: 2000, x2: WORLD_W - 300, y2: 2200, w: 70 },
+];
+
+const isFarFromSpawns = (x, y) => {
+  if (Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2) < 110) return false;
+  if (Math.hypot(x - 1500, y - 1100) < 110) return false; // NPC
+  if (Math.hypot(x - 1700, y - 1200) < 130) return false; // CAR
+  for (const w of WATER_POOLS) if (Math.hypot(x - w.x, y - w.y) < w.r + 40) return false;
+  return true;
+};
+
+const generateProps = () => {
+  const props = [];
+  const tryAdd = (type, count, opts = {}) => {
+    let added = 0, tries = 0;
+    while (added < count && tries < count * 12) {
+      tries++;
+      const x = rand(50, WORLD_W - 50);
+      const y = rand(50, WORLD_H - 50);
+      if (!isFarFromSpawns(x, y)) continue;
+      // avoid overlapping
+      let bad = false;
+      for (const p of props) if (Math.hypot(p.x - x, p.y - y) < 36) { bad = true; break; }
+      if (bad) continue;
+      props.push({ x, y, type, angle: rand(0, Math.PI * 2), ...opts });
+      added++;
+    }
+  };
+  tryAdd("wreck", 26);
+  tryAdd("rock",  38);
+  tryAdd("cactus", 55);
+  tryAdd("barrel", 22, { hp: 1, r: 12, maxHp: 1 });
+  tryAdd("crate", 18,  { hp: 25, r: 12, maxHp: 25 });
+  tryAdd("skull", 22);
+  tryAdd("tent",  9);
+  tryAdd("tower", 6);
+  tryAdd("tirepile", 14);
+  tryAdd("sign",  5);
+  return props;
+};
+
+const generateTumbleweeds = () => {
+  const arr = [];
+  for (let i = 0; i < 14; i++) {
+    arr.push({
+      x: rand(0, WORLD_W), y: rand(0, WORLD_H),
+      vx: rand(0.9, 1.9), vy: rand(-0.5, 0.5),
+      rot: rand(0, Math.PI * 2), rotV: rand(0.04, 0.09), r: rand(9, 14),
+    });
+  }
+  return arr;
+};
+
+const generateCritters = () => {
+  const arr = [];
+  for (let i = 0; i < 22; i++) {
+    arr.push({
+      x: rand(80, WORLD_W - 80), y: rand(80, WORLD_H - 80),
+      vx: 0, vy: 0,
+      kind: Math.random() < 0.5 ? "rat" : "lizard",
+      restT: rand(0, 2500), runT: 0,
+      dir: rand(0, Math.PI * 2),
+      anim: 0,
+    });
+  }
+  return arr;
+};
+
+const generateVultures = () => {
+  const arr = [];
+  for (let i = 0; i < 5; i++) {
+    arr.push({
+      cx: rand(500, WORLD_W - 500), cy: rand(400, WORLD_H - 400),
+      angle: rand(0, Math.PI * 2),
+      radius: rand(140, 240),
+      speed: rand(0.0025, 0.0055) * (Math.random() < 0.5 ? 1 : -1),
+      wingOff: rand(0, 10),
+      driftX: rand(-0.05, 0.05), driftY: rand(-0.05, 0.05),
+    });
+  }
+  return arr;
+};
+
 const CAR = { x: 1700, y: 1200, w: 70, h: 38, hp: 200, maxHp: 200 };
 const NPC = {
   x: 1500, y: 1100, r: 14, name: "OLD MILES",
@@ -181,6 +267,10 @@ export default function Game({ onExitToMenu }) {
     car: { ...CAR }, npc: { ...NPC },
     ammo: cloneAmmo(),
     bullets: [], enemies: [], explosions: [], drops: [], particles: [],
+    props: generateProps(),
+    tumbleweeds: generateTumbleweeds(),
+    critters: generateCritters(),
+    vultures: generateVultures(),
     wave: 0, waveTimer: 0, waveDelay: 1200, waveActive: false,
     spawnQueue: 0, spawnTimer: 0,
     boss: null, kills: 0, elapsed: 0,
@@ -316,10 +406,30 @@ export default function Game({ onExitToMenu }) {
       if (!p || !p.alive) continue;
       if (dist2(p.x, p.y, x, y) <= (radius * 0.7) ** 2) damagePlayer(s, p, dmg * 0.25);
     }
+    // chain reaction: nearby barrels/crates take damage too
+    const chainBarrels = [];
+    for (let i = s.props.length - 1; i >= 0; i--) {
+      const prop = s.props[i];
+      if (!prop.hp) continue;
+      if (dist2(prop.x, prop.y, x, y) <= radius * radius) {
+        prop.hp -= dmg;
+        if (prop.hp <= 0) {
+          if (prop.type === "barrel") chainBarrels.push({ x: prop.x, y: prop.y });
+          else if (prop.type === "crate") {
+            const r = Math.random();
+            if (r < 0.55) dropPickup(s, prop.x, prop.y, "ammo");
+            else dropPickup(s, prop.x, prop.y, "health");
+          }
+          s.props.splice(i, 1);
+        }
+      }
+    }
     for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
       s.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 500, color: "#ffae3a", r: 2 + Math.random() * 2 });
     }
+    // trigger chained explosions after the loop to avoid mutation issues
+    for (const cb of chainBarrels) setTimeout(() => explode(s, cb.x, cb.y, 95, 70), 60);
   };
 
   const damagePlayer = (s, p, amt) => {
@@ -698,6 +808,34 @@ export default function Game({ onExitToMenu }) {
             if (b.pierce > 0) b.pierce -= 1; else kill = true;
           }
         }
+        // bullets hit props (barrels & crates)
+        if (!kill) {
+          for (let pi = s.props.length - 1; pi >= 0; pi--) {
+            const prop = s.props[pi];
+            if (!prop.hp || b.hit.has(prop)) continue;
+            if (dist2(b.x, b.y, prop.x, prop.y) < (prop.r + b.size) ** 2) {
+              prop.hp -= b.dmg;
+              b.hit.add(prop);
+              if (prop.hp <= 0) {
+                if (prop.type === "barrel") {
+                  explode(s, prop.x, prop.y, 95, 70);
+                } else if (prop.type === "crate") {
+                  audioRef.current?.pickup();
+                  const r = Math.random();
+                  if (r < 0.55) dropPickup(s, prop.x, prop.y, "ammo");
+                  else dropPickup(s, prop.x, prop.y, "health");
+                  for (let pp = 0; pp < 10; pp++) {
+                    const a = Math.random() * Math.PI * 2;
+                    s.particles.push({ x: prop.x, y: prop.y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, life: 500, color: "#8b6a3a", r: 3 });
+                  }
+                }
+                s.props.splice(pi, 1);
+              }
+              if (b.pierce > 0) b.pierce -= 1; else { kill = true; }
+              break;
+            }
+          }
+        }
       }
       if (kill) s.bullets.splice(i, 1);
     }
@@ -825,6 +963,53 @@ export default function Game({ onExitToMenu }) {
       p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt;
       if (p.life <= 0) s.particles.splice(i, 1);
     }
+
+    // tumbleweeds drift with wind
+    for (const t of s.tumbleweeds) {
+      t.x += t.vx * (dt / 16.6);
+      t.y += t.vy * (dt / 16.6);
+      t.rot += t.rotV * (dt / 16.6);
+      if (t.x > WORLD_W + 60) { t.x = -60; t.y = rand(0, WORLD_H); t.vx = rand(0.9, 1.9); t.vy = rand(-0.5, 0.5); }
+      if (t.x < -60)           { t.x = WORLD_W + 60; t.y = rand(0, WORLD_H); }
+      if (t.y > WORLD_H + 60)  { t.y = -60; }
+      if (t.y < -60)           { t.y = WORLD_H + 60; }
+    }
+
+    // critters wander / flee
+    for (const c of s.critters) {
+      c.anim += dt;
+      const target = nearestAlivePlayer(s, c.x, c.y);
+      if (target && dist2(target.x, target.y, c.x, c.y) < 110 * 110) {
+        const dx = c.x - target.x, dy = c.y - target.y;
+        const d = Math.hypot(dx, dy) || 1;
+        c.vx = (dx / d) * 3.5;
+        c.vy = (dy / d) * 3.5;
+        c.dir = Math.atan2(c.vy, c.vx);
+        c.runT = 700;
+      } else if (c.runT > 0) {
+        c.runT -= dt;
+        c.vx *= 0.94; c.vy *= 0.94;
+      } else {
+        c.restT -= dt;
+        if (c.restT <= 0) {
+          c.restT = rand(1500, 4500);
+          c.dir = rand(0, Math.PI * 2);
+          const sp = rand(0.4, 1.1);
+          c.vx = Math.cos(c.dir) * sp;
+          c.vy = Math.sin(c.dir) * sp;
+        }
+        c.vx *= 0.98; c.vy *= 0.98;
+      }
+      c.x = clamp(c.x + c.vx * (dt / 16.6), 10, WORLD_W - 10);
+      c.y = clamp(c.y + c.vy * (dt / 16.6), 10, WORLD_H - 10);
+    }
+
+    // vultures circle and drift their center
+    for (const v of s.vultures) {
+      v.angle += v.speed * (dt / 16.6);
+      v.cx = clamp(v.cx + v.driftX * (dt / 16.6), 200, WORLD_W - 200);
+      v.cy = clamp(v.cy + v.driftY * (dt / 16.6), 200, WORLD_H - 200);
+    }
     for (let i = s.drops.length - 1; i >= 0; i--) {
       const d = s.drops[i];
       d.bob += dt * 0.005; d.life -= dt;
@@ -918,6 +1103,189 @@ export default function Game({ onExitToMenu }) {
     }
   };
 
+  /* -------- prop / ambient renderers -------- */
+  const drawProp = (ctx, p, dx, dy) => {
+    ctx.save();
+    ctx.translate(dx, dy);
+    // small ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(2, 6, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(p.angle || 0);
+    switch (p.type) {
+      case "wreck": {
+        ctx.fillStyle = "#2a1a14"; ctx.fillRect(-22, -12, 44, 24);
+        ctx.fillStyle = "#0a0a0a"; ctx.fillRect(-16, -8, 28, 16);
+        ctx.fillStyle = "#3a2014"; ctx.fillRect(-22, -14, 7, 4); ctx.fillRect(15, -14, 7, 4);
+        ctx.fillStyle = "#1a1a1a"; ctx.fillRect(-26, -3, 4, 6); ctx.fillRect(22, -3, 4, 6);
+        // smoke
+        ctx.fillStyle = "rgba(80,80,80,0.4)";
+        ctx.beginPath(); ctx.arc(-2, -16, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -22, 4, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "rock": {
+        ctx.fillStyle = "#5a4a3a";
+        ctx.beginPath();
+        ctx.moveTo(-13, 1); ctx.lineTo(-9, -10); ctx.lineTo(3, -13); ctx.lineTo(14, -5); ctx.lineTo(11, 9); ctx.lineTo(-5, 12); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#7a6a55";
+        ctx.fillRect(-6, -7, 4, 4);
+        ctx.fillStyle = "#3a2e22";
+        ctx.fillRect(2, 4, 3, 3);
+        break;
+      }
+      case "cactus": {
+        ctx.fillStyle = "#3a5a2a";
+        ctx.fillRect(-2, -12, 4, 18);
+        ctx.fillRect(-9, -5, 7, 4);
+        ctx.fillRect(2, -8, 7, 4);
+        ctx.fillStyle = "#2a4520";
+        ctx.fillRect(-2, -12, 1, 18);
+        ctx.fillStyle = "#f4ead0";
+        ctx.fillRect(0, -13, 1, 2);
+        ctx.fillRect(-7, -2, 1, 1);
+        ctx.fillRect(7, -5, 1, 1);
+        break;
+      }
+      case "barrel": {
+        ctx.fillStyle = "#c8302a";
+        ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#7a1a14";
+        ctx.fillRect(-11, -2, 22, 2);
+        ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#ffeb3a"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+        ctx.fillText("!", 0, 4);
+        ctx.fillStyle = "rgba(255,150,120,0.6)"; ctx.fillRect(-7, -8, 3, 4);
+        break;
+      }
+      case "crate": {
+        ctx.fillStyle = "#8b6a3a"; ctx.fillRect(-12, -12, 24, 24);
+        ctx.fillStyle = "#6a4a20"; ctx.fillRect(-12, -2, 24, 2); ctx.fillRect(-2, -12, 2, 24);
+        ctx.strokeStyle = "#3a2510"; ctx.lineWidth = 2; ctx.strokeRect(-12, -12, 24, 24);
+        const hpPct = p.hp / p.maxHp;
+        if (hpPct < 1) {
+          ctx.fillStyle = "rgba(232,93,58,0.35)";
+          ctx.fillRect(-12, -12, 24, 24);
+        }
+        ctx.fillStyle = "#c8ff2a"; ctx.font = "10px VT323, monospace"; ctx.textAlign = "center";
+        ctx.fillText("LOOT", 0, 1);
+        break;
+      }
+      case "skull": {
+        ctx.fillStyle = "#d4cab0";
+        ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#000";
+        ctx.fillRect(-3, -1, 2, 2); ctx.fillRect(1, -1, 2, 2);
+        ctx.fillRect(-1, 3, 2, 1);
+        ctx.fillStyle = "#d4cab0";
+        ctx.fillRect(-11, 6, 7, 2);
+        ctx.fillRect(4, 6, 7, 2);
+        ctx.beginPath(); ctx.arc(-12, 6, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(11, 6, 2, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "tent": {
+        ctx.fillStyle = "#8a4a2a";
+        ctx.beginPath(); ctx.moveTo(-18, 10); ctx.lineTo(0, -14); ctx.lineTo(18, 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#5a2a10";
+        ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(0, -8); ctx.lineTo(3, 10); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#3a1a08"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-18, 10); ctx.lineTo(18, 10); ctx.stroke();
+        break;
+      }
+      case "tower": {
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.beginPath(); ctx.ellipse(8, 10, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#3a2a1a"; ctx.fillRect(-11, -25, 22, 32);
+        ctx.fillStyle = "#5a4a2a"; ctx.fillRect(-15, -32, 30, 9);
+        ctx.fillStyle = "#1a1208"; ctx.fillRect(-2, -20, 4, 8);
+        ctx.fillRect(-9, -3, 5, 5); ctx.fillRect(4, -3, 5, 5);
+        ctx.strokeStyle = "#2a1a08"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-11, 7); ctx.lineTo(11, 7); ctx.stroke();
+        break;
+      }
+      case "tirepile": {
+        ctx.fillStyle = "#0a0a0a";
+        ctx.beginPath(); ctx.arc(-5, 1, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5, 1, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -7, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#1a1a1a";
+        ctx.beginPath(); ctx.arc(-5, 1, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5, 1, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -7, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "sign": {
+        ctx.fillStyle = "#3a2a1a"; ctx.fillRect(-1, -2, 2, 16);
+        ctx.fillStyle = "#7a5a3a"; ctx.fillRect(-16, -12, 32, 11);
+        ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 1; ctx.strokeRect(-16, -12, 32, 11);
+        ctx.fillStyle = "#000"; ctx.font = "bold 7px VT323, monospace"; ctx.textAlign = "center";
+        ctx.fillText("KEEP OUT", 0, -3);
+        break;
+      }
+      default: break;
+    }
+    ctx.restore();
+  };
+
+  const drawTumbleweed = (ctx, t, dx, dy) => {
+    ctx.save();
+    ctx.translate(dx, dy);
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath(); ctx.ellipse(2, 4, t.r * 0.9, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(t.rot);
+    ctx.strokeStyle = "#8a7a4a"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, t.r, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * t.r, Math.sin(a) * t.r);
+      ctx.lineTo(Math.cos(a + Math.PI) * t.r * 0.9, Math.sin(a + Math.PI) * t.r * 0.9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const drawCritter = (ctx, c, dx, dy) => {
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath(); ctx.ellipse(0, 2, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(c.dir);
+    const moving = (c.vx * c.vx + c.vy * c.vy) > 0.5;
+    const bob = moving ? Math.sin(c.anim * 0.04) * 0.6 : 0;
+    ctx.fillStyle = c.kind === "rat" ? "#5a4a3a" : "#7a8a3a";
+    ctx.beginPath(); ctx.ellipse(0, bob, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, bob - 1, 1, 1);
+    ctx.strokeStyle = c.kind === "rat" ? "#5a4a3a" : "#7a8a3a";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-5, bob); ctx.lineTo(-9, bob + (c.kind === "rat" ? 1 : 2)); ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawVulture = (ctx, v, camX, camY, elapsed) => {
+    const x = v.cx + Math.cos(v.angle) * v.radius - camX;
+    const y = v.cy + Math.sin(v.angle) * v.radius - camY;
+    // ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.beginPath(); ctx.ellipse(x + 4, y + 22, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
+    // bird silhouette
+    ctx.fillStyle = "#1a0a0a";
+    const wing = Math.sin(elapsed * 0.01 + v.wingOff) * 5 + 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 11, y);
+    ctx.lineTo(x - 4, y - wing);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + 4, y - wing);
+    ctx.lineTo(x + 11, y);
+    ctx.lineTo(x, y + 2);
+    ctx.closePath();
+    ctx.fill();
+  };
+
   /* -------- world rendering inside a viewport -------- */
   const drawWorld = (ctx, s, camX, camY, vw, vh) => {
     ctx.fillStyle = "#0a1208";
@@ -953,6 +1321,26 @@ export default function Game({ onExitToMenu }) {
       for (let i = 0; i < 4; i++) {
         ctx.beginPath(); ctx.arc(wx, wy, w.r * (0.3 + i * 0.2) + Math.sin(s.elapsed * 0.002 + i) * 4, 0, Math.PI * 2); ctx.stroke();
       }
+    }
+
+    // roads (dusty paths)
+    for (const road of ROADS) {
+      const x1 = road.x1 - camX, y1 = road.y1 - camY;
+      const x2 = road.x2 - camX, y2 = road.y2 - camY;
+      ctx.strokeStyle = "#5a4a30";
+      ctx.lineWidth = road.w;
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = "#3a2c1a";
+      ctx.lineWidth = Math.max(8, road.w - 30);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      // dashed center line
+      ctx.strokeStyle = "#8a7a5a";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 18]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineCap = "butt";
     }
 
     // debris
@@ -1025,6 +1413,27 @@ export default function Game({ onExitToMenu }) {
       ctx.fillStyle = d.kind === "health" ? "#e85d3a" : "#ffae3a";
       ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    }
+
+    // props (wrecks, rocks, cacti, barrels, crates, ...) - viewport culled
+    for (const prop of s.props) {
+      const dx = prop.x - camX, dy = prop.y - camY;
+      if (dx < -40 || dy < -40 || dx > vw + 40 || dy > vh + 40) continue;
+      drawProp(ctx, prop, dx, dy);
+    }
+
+    // critters (rats / lizards)
+    for (const c of s.critters) {
+      const dx = c.x - camX, dy = c.y - camY;
+      if (dx < -20 || dy < -20 || dx > vw + 20 || dy > vh + 20) continue;
+      drawCritter(ctx, c, dx, dy);
+    }
+
+    // tumbleweeds
+    for (const t of s.tumbleweeds) {
+      const dx = t.x - camX, dy = t.y - camY;
+      if (dx < -30 || dy < -30 || dx > vw + 30 || dy > vh + 30) continue;
+      drawTumbleweed(ctx, t, dx, dy);
     }
 
     // enemies
@@ -1155,6 +1564,13 @@ export default function Game({ onExitToMenu }) {
       ctx.rotate(p.facing);
       drawWeapon(ctx, WEAPONS[p.weapon], p.shotFlash > 0);
       ctx.restore();
+    }
+    // vultures (drawn on top of world, with shadows)
+    for (const v of s.vultures) {
+      const sx = v.cx + Math.cos(v.angle) * v.radius - camX;
+      const sy = v.cy + Math.sin(v.angle) * v.radius - camY;
+      if (sx < -30 || sy < -30 || sx > vw + 30 || sy > vh + 30) continue;
+      drawVulture(ctx, v, camX, camY, s.elapsed);
     }
   };
 
@@ -1368,6 +1784,14 @@ export default function Game({ onExitToMenu }) {
     }
     if (s.boss) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(mx + s.boss.x * sx, my + s.boss.y * sy, 4, 0, Math.PI * 2); ctx.fill(); }
     for (const d of s.drops) { ctx.fillStyle = d.kind === "health" ? "#ff6090" : "#ffae3a"; ctx.fillRect(mx + d.x * sx - 1, my + d.y * sy - 1, 2, 2); }
+    // explosive barrels (red dots) and crates (brown dots)
+    for (const prop of s.props) {
+      if (prop.type === "barrel") {
+        ctx.fillStyle = "#c8302a"; ctx.fillRect(mx + prop.x * sx - 1, my + prop.y * sy - 1, 2, 2);
+      } else if (prop.type === "crate") {
+        ctx.fillStyle = "#8b6a3a"; ctx.fillRect(mx + prop.x * sx - 1, my + prop.y * sy - 1, 2, 2);
+      }
+    }
     // players
     s.players.forEach((p, i) => {
       if (!p) return;
