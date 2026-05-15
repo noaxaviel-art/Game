@@ -1,64 +1,112 @@
-# Wasteland Raider — Empaquetado a .exe (Electron)
+# 🎮 Wasteland Raider — Cómo generar el .exe
 
-Tu juego corre en `/app/frontend` (React + Canvas) y se empaqueta como app de escritorio usando **Electron** + **electron-builder**.
+Tu juego es una app web (React + Canvas) que se empaqueta como aplicación de escritorio con **Electron + electron-builder**.
 
-## 1. Estructura
+---
+
+## ✅ Pre-requisitos
+
+Necesitas tener instalado en tu PC:
+- **Node.js 18+** → https://nodejs.org/
+- **Yarn** → `npm install -g yarn`
+
+> Si compilas el `.exe` de Windows, lo más sencillo es hacerlo **desde Windows**. Desde Linux/Mac se puede pero requiere Wine y suele dar más problemas. Desde Linux puedes generar `.AppImage` sin lío. Desde Mac, `.dmg`.
+
+---
+
+## 📂 Estructura del proyecto
 
 ```
-/app
-├── frontend/        ← React + Canvas (juego)
+wasteland-raider/
+├── frontend/        ← Juego React + Canvas
+│   ├── src/
+│   ├── public/
+│   └── package.json
 └── electron/        ← Wrapper de escritorio
     ├── main.js
-    └── package.json
+    └── package.json ← Config electron-builder
 ```
 
-## 2. Probar en modo desarrollo
+---
 
-En una terminal:
+## 🛠️ Pasos para generar el .exe
+
+### 1️⃣ Compila el frontend
+
 ```bash
-cd /app/frontend
-yarn start          # arranca React en http://localhost:3000
+cd frontend
+yarn install          # solo la primera vez
+yarn build            # genera /frontend/build/
 ```
-En otra terminal:
+
+Esto crea la carpeta `frontend/build/` con el juego listo para producción.
+
+### 2️⃣ Empaqueta con Electron
+
 ```bash
-cd /app/electron
-yarn install
-yarn dev            # abre la ventana de Electron apuntando a localhost:3000
+cd ../electron
+yarn install          # solo la primera vez (descarga Electron + electron-builder)
+yarn dist:win         # genera el .exe de Windows
 ```
 
-## 3. Generar el ejecutable
+> Para otros sistemas:
+> - Linux: `yarn dist` → `.AppImage`
+> - Mac: `yarn dist` → `.dmg`
+> - Tu SO actual: `yarn dist`
 
-### a) Build de la web
-```bash
-cd /app/frontend
-yarn build          # genera /app/frontend/build/
+### 3️⃣ Encuentra el ejecutable
+
+El instalador y el `.exe` portable estarán en:
+```
+electron/dist/
+├── Wasteland Raider Setup 1.0.0.exe   ← Instalador NSIS
+└── Wasteland Raider 1.0.0.exe          ← Versión portable (no requiere instalación)
 ```
 
-### b) Empaquetar
-```bash
-cd /app/electron
-yarn install        # solo la primera vez
-yarn dist           # genera para tu sistema actual
-# o específico:
-yarn dist:win       # Windows .exe (NSIS installer + portable)
+Copia el que prefieras y ya está, ¡listo para jugar como app de escritorio!
+
+---
+
+## 🎨 (Opcional) Icono personalizado
+
+Antes de `yarn dist:win`, pon un archivo `icon.ico` (256x256 px) en:
 ```
+electron/icon.ico
+```
+Si no, electron-builder usará el icono por defecto de Electron.
 
-El instalador y el `.exe` aparecerán en `/app/electron/dist/`.
+---
 
-> **Nota:** para compilar el `.exe` de Windows desde Linux/Mac, electron-builder descargará un toolchain (Wine no es necesario en versiones recientes para el target NSIS, pero sí recomendado). Lo más sencillo es generar el `.exe` desde una máquina Windows.
+## 🐞 Problemas comunes
 
-## 4. Icono
+### "Cannot find module electron"
+Asegúrate de haber hecho `yarn install` dentro de `/electron`.
 
-Coloca un `icon.ico` (256x256) en `/app/electron/icon.ico` antes de `yarn dist:win`. Si no, electron-builder usará el icono por defecto.
+### "yarn dist:win" falla en Linux
+Compila el `.exe` desde Windows directamente. Es lo más fiable.
 
-## 5. Controles (recordatorio)
+### El juego no carga (pantalla en blanco)
+Verifica que `frontend/build/index.html` existe. Si no, repite `yarn build`.
 
-| Tecla       | Acción                  |
-|-------------|-------------------------|
-| ↑ ↓ ← →     | Mover                   |
-| SPACE       | Disparar                |
-| SHIFT       | Entrar/Salir del carro  |
-| E           | Hablar con NPC          |
-| 1 – 6       | Cambiar arma            |
-| P           | Pausar                  |
-| Click ratón | Apuntar / disparar      |
+### Pantalla completa no funciona en la versión empaquetada
+La tecla `F` y el botón ⛶ funcionan dentro de Electron. Si quieres que arranque siempre en fullscreen, edita `electron/main.js` y añade `fullscreen: true` dentro del objeto `new BrowserWindow({ ... })`.
+
+---
+
+## 🎮 Controles (recordatorio)
+
+| Acción | Teclado | Gamepad |
+|---|---|---|
+| Mover | ↑↓←→ / WASD | Stick izq. / DPad |
+| Apuntar | Mouse (capturado dentro del juego) | Stick der. |
+| Disparar | SPACE / Click izq. | A / RT |
+| Carro entrar/salir | SHIFT | X |
+| Hablar con NPC | E (vuelve a pulsar para cerrar) | Y |
+| Cambiar arma | 1-6 | LB / RB |
+| Pausa | P | Start |
+| Fullscreen | F | — |
+| Mute | M | — |
+
+**Cooperativo 2 jugadores:** conecta un segundo mando y pulsa cualquier botón → P2 se une automáticamente con split-screen.
+
+¡A reventar el wasteland!

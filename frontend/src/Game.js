@@ -585,6 +585,9 @@ export default function Game({ onExitToMenu }) {
           audioRef.current.setMuted(m);
           setOverlay((o) => ({ ...o, muted: m }));
         }
+        if (k === "f") {
+          toggleFullscreen();
+        }
       }
     };
     const kd = (e) => onKey(e, true);
@@ -594,14 +597,31 @@ export default function Game({ onExitToMenu }) {
 
     const canvas = canvasRef.current;
     const onMove = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const mx = (e.clientX - rect.left) * (VIEW_W / rect.width);
-      const my = (e.clientY - rect.top) * (VIEW_H / rect.height);
-      s.mouseScreenX = clamp(mx, 0, VIEW_W);
-      s.mouseScreenY = clamp(my, 0, VIEW_H);
+      if (document.pointerLockElement === canvas) {
+        // pointer locked: use delta movement, keep virtual cursor inside canvas
+        const sens = 1;
+        s.mouseScreenX = clamp(s.mouseScreenX + e.movementX * sens, 0, VIEW_W);
+        s.mouseScreenY = clamp(s.mouseScreenY + e.movementY * sens, 0, VIEW_H);
+      } else {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (VIEW_W / rect.width);
+        const my = (e.clientY - rect.top) * (VIEW_H / rect.height);
+        s.mouseScreenX = clamp(mx, 0, VIEW_W);
+        s.mouseScreenY = clamp(my, 0, VIEW_H);
+      }
+      s.mouseX = s.mouseScreenX + s.cameras[0].x;
+      s.mouseY = s.mouseScreenY + s.cameras[0].y;
       s.mouseActive = 2000;
     };
-    const onMouseDown = (e) => { startAudio(); s.keys[" "] = true; onMove(e); };
+    const onMouseDown = (e) => {
+      startAudio();
+      s.keys[" "] = true;
+      // request pointer lock so the cursor stays inside the game
+      if (document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock?.();
+      }
+      onMove(e);
+    };
     const onMouseUp = () => { s.keys[" "] = false; };
     canvas.addEventListener("mousemove", onMove);
     canvas.addEventListener("mousedown", onMouseDown);
@@ -1671,6 +1691,28 @@ export default function Game({ onExitToMenu }) {
 
     drawHUD(s, ctx, inSplit, vw, vh);
     drawMinimap(s, ctx, inSplit);
+
+    // ---- Custom crosshair (replaces hidden system cursor under pointer lock) ----
+    if (s.mouseActive > 0) {
+      const cx = inSplit ? clamp(s.mouseScreenX, 0, vw) : s.mouseScreenX;
+      const cy = s.mouseScreenY;
+      const p1 = s.players[0];
+      const col = p1 ? PLAYER_COLORS[0].body : "#c8ff2a";
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy); ctx.lineTo(cx - 4, cy);
+      ctx.moveTo(cx + 4, cy);  ctx.lineTo(cx + 12, cy);
+      ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy - 4);
+      ctx.moveTo(cx, cy + 4);  ctx.lineTo(cx, cy + 12);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(cx, cy, 1.6, 0, Math.PI * 2); ctx.fill();
+      // outer ring for visibility
+      ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   };
 
   const drawPlayerHUD = (ctx, s, p, x, y, w, isP2) => {
@@ -1889,6 +1931,17 @@ export default function Game({ onExitToMenu }) {
     setOverlay({ gameOver: false, paused: false, dialog: null, finalWave: 1, finalKills: 0, upgrades: null, muted: audioRef.current?.muted, p2Joined: false, p2Hint: false });
   };
 
+  const toggleFullscreen = () => {
+    const el = canvasRef.current?.parentElement;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
+    } else {
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+    }
+  };
+
+
   return (
     <div className="game-wrap" data-testid="game-wrap">
       <canvas
@@ -1971,6 +2024,15 @@ export default function Game({ onExitToMenu }) {
         }}
       >
         {overlay.muted ? "♪ OFF" : "♪ ON"}
+      </button>
+
+      <button
+        className="fs-btn"
+        data-testid="fullscreen-button"
+        onClick={toggleFullscreen}
+        title="Fullscreen (F)"
+      >
+        ⛶ FULLSCREEN
       </button>
     </div>
   );

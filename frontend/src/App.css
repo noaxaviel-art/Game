@@ -169,6 +169,24 @@ kbd {
   image-rendering: pixelated;
   box-shadow: 0 0 80px rgba(200,255,42,0.1);
   outline: none;
+  cursor: none;
+}
+
+/* Fullscreen mode */
+.game-wrap:fullscreen,
+.game-wrap:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg-0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.game-wrap:fullscreen .game-canvas,
+.game-wrap:-webkit-full-screen .game-canvas {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: auto;
+  max-height: 100vh;
 }
 
 /* ---------- GAME OVER ---------- */
@@ -389,6 +407,23 @@ kbd {
   letter-spacing: 2px;
 }
 .mute-btn:hover { background: var(--acid); color: var(--bg-0); }
+
+/* ---------- FULLSCREEN BUTTON ---------- */
+.fs-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-family: 'VT323', monospace;
+  font-size: 16px;
+  background: var(--hud);
+  color: var(--acid);
+  border: 1px solid var(--acid-dim);
+  padding: 4px 14px;
+  cursor: pointer;
+  z-index: 6;
+  letter-spacing: 2px;
+}
+.fs-btn:hover { background: var(--acid); color: var(--bg-0); }
 
 /* ---------- P2 JOINED BADGE ---------- */
 .p2-joined {

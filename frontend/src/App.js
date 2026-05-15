@@ -24,6 +24,8 @@ function App() {
             <div className="kbd-row"><kbd>E</kbd><span>Talk to NPC</span></div>
             <div className="kbd-row"><kbd>1-6</kbd><span>Switch weapon</span></div>
             <div className="kbd-row"><kbd>P</kbd><span>Pause</span></div>
+            <div className="kbd-row"><kbd>F</kbd><span>Fullscreen</span></div>
+            <div className="kbd-row"><kbd>M</kbd><span>Mute</span></div>
             <div className="kbd-row coop-hint"><kbd>2P</kbd><span>Plug a 2nd gamepad to join</span></div>
           </div>
 
