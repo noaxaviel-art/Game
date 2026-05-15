@@ -3,7 +3,7 @@
 ## Problema original
 > "quiero el juego desde 0 con todo"
 
-Juego desktop top-down survival shooter (Electron-ready) construido de cero. Todas las features pendientes implementadas.
+Juego desktop top-down survival shooter (Electron-ready) construido de cero.
 
 ## Arquitectura
 ```
@@ -11,47 +11,86 @@ Juego desktop top-down survival shooter (Electron-ready) construido de cero. Tod
 ├── frontend/
 │   └── src/
 │       ├── App.js     Menú + START
-│       ├── Game.js    Motor completo (1272 líneas)
-│       ├── App.css    Tema cyber-wasteland + overlays
+│       ├── Game.js    Motor (1494 líneas) — pendiente refactor en módulos
+│       ├── App.css
 │       └── index.css
 └── electron/
     ├── main.js
-    └── package.json   electron-builder (NSIS + portable + AppImage + DMG)
+    └── package.json
 ```
 
-## Features implementadas
+## Features acumuladas
 
-### Iteración 1 (MVP)
-- Mundo 3200x2400 con terreno procedural, agua, escombros, partículas, explosiones
-- 6 armas con stats únicos (Pistol ∞, AK-47, RPG explosiva, Shotgun pellets, Sniper perforante, SMG)
-- Oleadas + jefe cada 5 oleadas, drops (curación/munición), HUD completo + minimapa
-- Game Over con Retry, NPC con diálogos, carro rampable, pausa, doble esquema de control
-- Empaquetado electron-builder configurado
+### Iteración 1 — MVP
+Mundo procedural, 6 armas, oleadas + jefe cada 5, drops, HUD, minimapa, Game Over con Retry, NPC, carro, electron-builder.
 
-### Iteración 2 (Roguelite + Audio + Variedad)
-- **Sistema de mejoras roguelite**: entre oleadas elige 1 de 3 perks aleatorios (12 perks: Vitality, Hollow Points, Trigger Finger, Adrenaline, Blood Clotting, Vampiric Rounds, Railgun Mod, Split Shot, Demolisher, Scavenger, Plating, Frost Rounds). Selección con click o teclas 1-3. HUD muestra los perks activos abajo.
-- **Audio Web Audio API sintetizado** (sin assets externos): SFX de cada arma (tono distinto), hit, death, explosion, pickup, hurt, boss roar, wave start, upgrade jingle, y música ambient drone con LFO. Botón `♪ ON/OFF` (tecla `M`).
-- **Nuevos enemigos**: Spitter (rangos, dispara proyectiles), Tank (lento pero tanque), Bomber (suicida, explota). HP escala con la oleada.
-- **4 variantes de jefe rotativas**: Tyrant (spray 5 balas), Brute Lord (cargas frontales), Sniper Warlord (mantiene distancia, dispara rápido y duro), Swarm Mother (invoca minions). Ciclan según el tier y aumentan vida cada vuelta.
-- **Auto-aim por dirección de movimiento**: el personaje apunta hacia donde camina. El mouse sigue funcionando opcionalmente como aim override (3.5s tras moverlo).
-- **Soporte de gamepad**: stick izq = movimiento, stick der = aim, A/RT = disparo, X = carro, Y = hablar, LB/RB = arma -/+, Start = pausa, DPad = movimiento. Indicador `⊕ GAMEPAD` en HUD.
-- **Sprites visibles de armas**: cada arma se dibuja con su forma (cañón, mango, mira, mira telescópica del sniper, ojiva del RPG, doble cañón del shotgun, cargador del AK/SMG, fogonazo) tanto en el personaje como en cada slot del hotbar.
+### Iteración 2 — Roguelite + Audio + Variedad
+- Sistema de **mejoras roguelite** entre oleadas (12 perks, 3 cartas aleatorias)
+- **Audio Web Audio API** sintetizado (SFX + ambient drone, sin assets externos)
+- 3 nuevos enemigos: Spitter (rangos), Tank, Bomber (suicida)
+- 4 variantes de jefe: Tyrant, Brute Lord, Sniper Warlord, Swarm Mother
+- **Auto-aim por dirección de movimiento** (mouse opcional)
+- **Soporte de gamepad** (Xbox/PS)
+- **Sprites visibles de armas** (todas las armas con su forma única + fogonazo)
+
+### Iteración 3 — Cámara look-ahead + 2P Split-screen co-op
+- **Cámara sigue al mouse** con look-ahead suave (38% offset, easing 0.15)
+- **Split-screen multijugador local** con 2 gamepads:
+  - **P1** (verde acid): teclado + 1er gamepad
+  - **P2** (cyan): se une automáticamente al pulsar cualquier botón del 2º mando
+  - Vistas divididas verticalmente, cada una con su propia cámara y look-ahead
+  - **HP independiente**, **munición y perks compartidos** (co-op real)
+  - Enemigos atacan al jugador más cercano
+  - HP/spawn de enemigos y jefe escalan con número de jugadores
+  - Si un jugador muere queda "DOWNED" hasta la siguiente oleada (revive con 50% HP). Game Over solo si ambos mueren.
+  - Indicadores fuera de pantalla (flechas de color de tu compañero) cuando se separan
+  - Badge "P2 JOINED THE WASTELAND" al unirse, hint visible cuando se detecta 2º mando sin usar
+  - Tags P1/P2 sobre cada personaje
+  - Minimap muestra ambos viewports
+  - HUD per-jugador (HP/arma/munición) en cada mitad
+  - Indicador `⊕ P1 ⊕ P2` cuando hay mandos asignados
+
+## Controles
+
+### Teclado (P1)
+| Tecla | Acción |
+|-------|--------|
+| ↑ ↓ ← → / WASD | Mover |
+| Mouse | Mirar + look-ahead de cámara |
+| SPACE / Click | Disparar |
+| SHIFT | Entrar/Salir del carro |
+| E | Hablar con NPC |
+| 1-6 | Cambiar arma |
+| P | Pausar |
+| M | Mute |
+
+### Gamepad (P1 y P2)
+| Botón | Acción |
+|-------|--------|
+| Stick izq / DPad | Mover |
+| Stick der | Apuntar + look-ahead |
+| A / RT | Disparar |
+| X | Carro |
+| Y | NPC |
+| LB / RB | Cambiar arma |
+| Start | Pausa |
 
 ## Testing
-- **Iteration 1**: 100% PASS, 0 errores de consola
-- **Iteration 2**: 100% PASS en todos los flujos verificables (menú, start, mute, pause, weapon switch, 40s sin errores, sprites visibles). El flujo de upgrade requiere matar enemigos (difícil automatizar sin aim assist) — verificado en source review.
+- **Iter 1**: 100% PASS
+- **Iter 2**: 100% PASS en flujos testables
+- **Iter 3**: 100% PASS solo. Split-screen + join P2 solo testables manualmente con 2 mandos reales.
 
 ## Empaquetado a .exe
 ```bash
 cd /app/frontend && yarn build
 cd /app/electron && yarn install && yarn dist:win
 ```
-Salida en `/app/electron/dist/`. Instrucciones detalladas en `/app/ELECTRON_README.md`.
+Output en `/app/electron/dist/`. Instrucciones en `/app/ELECTRON_README.md`.
 
 ## Backlog (P1)
-- Sistema de currency (chatarra) + tienda con OLD MILES entre oleadas
-- Pantalla de victoria al llegar a wave 50
-- Persistir mejor récord + perks en localStorage (run anterior + meta-progression)
-- Multijugador local (split-screen con 2 gamepads)
-- Más jefes (5+) y mecánicas tipo bullet-hell para el late game
-- Refactor: dividir Game.js en módulos (audio, entities, render, hud)
+- Refactor de Game.js (1494 líneas → audio.js, render.js, entities.js, mp.js)
+- Meta-progression con currency persistente en localStorage
+- Victoria al wave 50
+- Tienda con OLD MILES (chatarra como currency)
+- Voto P1+P2 para perks (en vez de solo P1 elige)
+- Friendly fire toggle
