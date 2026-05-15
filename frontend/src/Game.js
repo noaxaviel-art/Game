@@ -86,15 +86,15 @@ const generateProps = () => {
       added++;
     }
   };
-  tryAdd("wreck", 26);
-  tryAdd("rock",  38);
-  tryAdd("cactus", 55);
-  tryAdd("barrel", 22, { hp: 1, r: 12, maxHp: 1 });
-  tryAdd("crate", 18,  { hp: 25, r: 12, maxHp: 25 });
+  tryAdd("wreck", 26, { solid: true, blockR: 22 });
+  tryAdd("rock",  38, { solid: true, blockR: 12 });
+  tryAdd("cactus", 55, { solid: true, blockR: 7 });
+  tryAdd("barrel", 22, { hp: 1, r: 12, maxHp: 1, solid: true, blockR: 11 });
+  tryAdd("crate", 18,  { hp: 25, r: 12, maxHp: 25, solid: true, blockR: 12 });
   tryAdd("skull", 22);
-  tryAdd("tent",  9);
-  tryAdd("tower", 6);
-  tryAdd("tirepile", 14);
+  tryAdd("tent",  9, { solid: true, blockR: 16 });
+  tryAdd("tower", 6, { solid: true, blockR: 14 });
+  tryAdd("tirepile", 14, { solid: true, blockR: 11 });
   tryAdd("sign",  5);
   return props;
 };
@@ -292,6 +292,42 @@ export default function Game({ onExitToMenu }) {
       if (d < bestD) { bestD = d; best = p; }
     }
     return best;
+  };
+
+  /* push out from any solid prop */
+  const resolveSolids = (s, x, y, r) => {
+    for (const prop of s.props) {
+      if (!prop.solid) continue;
+      const dx = x - prop.x, dy = y - prop.y;
+      const minD = r + prop.blockR;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < minD * minD && d2 > 0.001) {
+        const d = Math.sqrt(d2);
+        const push = (minD - d) / d;
+        x += dx * push;
+        y += dy * push;
+      } else if (d2 <= 0.001) {
+        x += minD; // nudge if exactly overlapping
+      }
+    }
+    return [x, y];
+  };
+
+  const damageCar = (s, amt) => {
+    if (s.car.hp <= 0) return;
+    s.car.hp -= amt;
+    if (s.car.hp <= 0) {
+      s.car.hp = 0;
+      // eject any driver(s) to a free position next to the wreck
+      s.players.forEach(o => {
+        if (!o || !o.inCar) return;
+        o.inCar = false;
+        const ejX = clamp(s.car.x + 30, 20, WORLD_W - 20);
+        const ejY = clamp(s.car.y, 20, WORLD_H - 20);
+        const [fx, fy] = resolveSolids(s, ejX, ejY, o.r);
+        o.x = fx; o.y = fy;
+      });
+    }
   };
 
   /* -------- enemies -------- */
@@ -515,6 +551,12 @@ export default function Game({ onExitToMenu }) {
       }
     };
     const tryTalkFor = (p) => {
+      // toggle: if a dialog is open, close it
+      if (s.dialogTimer > 0) {
+        s.dialogTimer = 0;
+        setOverlay((o) => o.dialog ? { ...o, dialog: null } : o);
+        return;
+      }
       if (dist2(p.x, p.y, s.npc.x, s.npc.y) < 70 * 70) {
         const line = s.npc.lines[Math.floor(Math.random() * s.npc.lines.length)];
         setOverlay((o) => ({ ...o, dialog: { name: s.npc.name, text: line } }));
@@ -721,8 +763,10 @@ export default function Game({ onExitToMenu }) {
       if (!aimSet && lenM > 0.05) p.facing = Math.atan2(my, mx);
 
       const speed = (p.inCar ? 6.5 : p.speed) * s.upgrades.speedMult;
-      p.x = clamp(p.x + mx * speed * (dt / 16.6), 20, WORLD_W - 20);
-      p.y = clamp(p.y + my * speed * (dt / 16.6), 20, WORLD_H - 20);
+      const nx = clamp(p.x + mx * speed * (dt / 16.6), 20, WORLD_W - 20);
+      const ny = clamp(p.y + my * speed * (dt / 16.6), 20, WORLD_H - 20);
+      const [rx, ry] = resolveSolids(s, nx, ny, p.inCar ? 26 : p.r);
+      p.x = rx; p.y = ry;
       if (p.inCar) { s.car.x = p.x; s.car.y = p.y; }
       if (s.upgrades.regen > 0 && p.hp < p.maxHp) {
         p.hp = Math.min(p.maxHp, p.hp + s.upgrades.regen * (dt / 1000));
@@ -747,7 +791,9 @@ export default function Game({ onExitToMenu }) {
     });
 
     s.dialogTimer -= dt;
-    if (s.dialogTimer <= 0 && overlay.dialog) setOverlay((o) => ({ ...o, dialog: null }));
+    if (s.dialogTimer <= 0) {
+      setOverlay((o) => o.dialog ? { ...o, dialog: null } : o);
+    }
 
     // wave spawning
     if (s.waveActive) {
@@ -779,7 +825,7 @@ export default function Game({ onExitToMenu }) {
           if (!p || !p.alive) continue;
           const hr = (p.inCar ? 28 : p.r) + b.size;
           if (dist2(b.x, b.y, p.x, p.y) < hr * hr) {
-            if (p.inCar) s.car.hp -= 3; else damagePlayer(s, p, b.damage || 10);
+            if (p.inCar) damageCar(s, 3); else damagePlayer(s, p, b.damage || 10);
             kill = true; break;
           }
         }
@@ -851,7 +897,12 @@ export default function Game({ onExitToMenu }) {
       const d = Math.hypot(dx, dy) || 1;
       const slow = e.slowT > 0 ? 0.5 : 1;
       if (e.ranged && d < e.range) {
-        if (d < e.range * 0.7) { e.x -= (dx / d) * e.speed * slow * (dt / 16.6); e.y -= (dy / d) * e.speed * slow * (dt / 16.6); }
+        if (d < e.range * 0.7) {
+          const nx = e.x - (dx / d) * e.speed * slow * (dt / 16.6);
+          const ny = e.y - (dy / d) * e.speed * slow * (dt / 16.6);
+          const [rx, ry] = resolveSolids(s, nx, ny, e.r);
+          e.x = rx; e.y = ry;
+        }
         e.shootTimer -= dt;
         if (e.shootTimer <= 0) {
           e.shootTimer = e.shootCd;
@@ -859,8 +910,10 @@ export default function Game({ onExitToMenu }) {
           s.bullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, color: "#cc6cff", size: 4, life: 1400, enemy: true, damage: e.projDmg, dmg: 0, hit: new Set() });
         }
       } else {
-        e.x += (dx / d) * e.speed * slow * (dt / 16.6);
-        e.y += (dy / d) * e.speed * slow * (dt / 16.6);
+        const nx = e.x + (dx / d) * e.speed * slow * (dt / 16.6);
+        const ny = e.y + (dy / d) * e.speed * slow * (dt / 16.6);
+        const [rx, ry] = resolveSolids(s, nx, ny, e.r);
+        e.x = rx; e.y = ry;
       }
       // collision with each alive player
       for (const p of s.players) {
@@ -869,8 +922,8 @@ export default function Game({ onExitToMenu }) {
         if (dist2(e.x, e.y, p.x, p.y) < hitR * hitR) {
           if (e.suicide) { explode(s, e.x, e.y, e.boom, e.boomDmg); e.hp = 0; break; }
           if (p.inCar) {
-            e.hp -= 35; e.hitFlash = 80; s.car.hp -= 4;
-            if (s.car.hp <= 0) { s.car.hp = 0; s.players.forEach(o => { if (o) o.inCar = false; }); }
+            e.hp -= 35; e.hitFlash = 80;
+            damageCar(s, 4);
           } else damagePlayer(s, p, e.dmg);
         }
       }
@@ -896,18 +949,25 @@ export default function Game({ onExitToMenu }) {
         const d = Math.hypot(dx, dy) || 1;
         if (b.behavior === "charge") {
           if (b.charging > 0) {
-            b.x += Math.cos(b.chargeDir) * 6.5 * (dt / 16.6);
-            b.y += Math.sin(b.chargeDir) * 6.5 * (dt / 16.6);
+            const nx = b.x + Math.cos(b.chargeDir) * 6.5 * (dt / 16.6);
+            const ny = b.y + Math.sin(b.chargeDir) * 6.5 * (dt / 16.6);
+            const [rx, ry] = resolveSolids(s, nx, ny, b.r);
+            b.x = rx; b.y = ry;
             b.charging -= dt;
           } else {
-            b.x += (dx / d) * b.speed * (dt / 16.6);
-            b.y += (dy / d) * b.speed * (dt / 16.6);
+            const nx = b.x + (dx / d) * b.speed * (dt / 16.6);
+            const ny = b.y + (dy / d) * b.speed * (dt / 16.6);
+            const [rx, ry] = resolveSolids(s, nx, ny, b.r);
+            b.x = rx; b.y = ry;
             b.chargeCd -= dt;
             if (b.chargeCd <= 0 && d < 600) { b.chargeCd = 2600; b.chargeDir = Math.atan2(dy, dx); b.charging = 700; }
           }
         } else if (b.behavior === "snipe") {
-          if (d < 420) { b.x -= (dx / d) * b.speed * (dt / 16.6); b.y -= (dy / d) * b.speed * (dt / 16.6); }
-          else { b.x += (dx / d) * b.speed * 0.4 * (dt / 16.6); b.y += (dy / d) * b.speed * 0.4 * (dt / 16.6); }
+          let nx, ny;
+          if (d < 420) { nx = b.x - (dx / d) * b.speed * (dt / 16.6); ny = b.y - (dy / d) * b.speed * (dt / 16.6); }
+          else { nx = b.x + (dx / d) * b.speed * 0.4 * (dt / 16.6); ny = b.y + (dy / d) * b.speed * 0.4 * (dt / 16.6); }
+          const [rx, ry] = resolveSolids(s, nx, ny, b.r);
+          b.x = rx; b.y = ry;
           b.shootCd -= dt;
           if (b.shootCd <= 0) {
             b.shootCd = 1400;
@@ -915,13 +975,17 @@ export default function Game({ onExitToMenu }) {
             s.bullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12, color: "#2af0ff", size: 5, life: 1800, enemy: true, damage: 28, dmg: 0, hit: new Set() });
           }
         } else if (b.behavior === "spawn") {
-          b.x += (dx / d) * b.speed * (dt / 16.6);
-          b.y += (dy / d) * b.speed * (dt / 16.6);
+          const nx = b.x + (dx / d) * b.speed * (dt / 16.6);
+          const ny = b.y + (dy / d) * b.speed * (dt / 16.6);
+          const [rx, ry] = resolveSolids(s, nx, ny, b.r);
+          b.x = rx; b.y = ry;
           b.spawnCd -= dt;
           if (b.spawnCd <= 0) { b.spawnCd = 5500; for (let i = 0; i < 3; i++) spawnEnemy(s, Math.random() < 0.5 ? "runner" : "bomber"); }
         } else {
-          b.x += (dx / d) * b.speed * (dt / 16.6);
-          b.y += (dy / d) * b.speed * (dt / 16.6);
+          const nx = b.x + (dx / d) * b.speed * (dt / 16.6);
+          const ny = b.y + (dy / d) * b.speed * (dt / 16.6);
+          const [rx, ry] = resolveSolids(s, nx, ny, b.r);
+          b.x = rx; b.y = ry;
           b.shootCd -= dt;
           if (b.shootCd <= 0 && d < 700) {
             b.shootCd = 900;
@@ -936,7 +1000,7 @@ export default function Game({ onExitToMenu }) {
           if (!p || !p.alive) continue;
           const hitR = (p.inCar ? 32 : p.r) + b.r;
           if (dist2(b.x, b.y, p.x, p.y) < hitR * hitR) {
-            if (p.inCar) s.car.hp -= 2; else damagePlayer(s, p, b.dmg);
+            if (p.inCar) damageCar(s, 2); else damagePlayer(s, p, b.dmg);
           }
         }
       }
@@ -1837,9 +1901,19 @@ export default function Game({ onExitToMenu }) {
       />
 
       {overlay.dialog && (
-        <div className="dialog" data-testid="npc-dialog">
+        <div
+          className="dialog"
+          data-testid="npc-dialog"
+          onClick={() => {
+            const s = stateRef.current;
+            if (s) s.dialogTimer = 0;
+            setOverlay((o) => ({ ...o, dialog: null }));
+          }}
+          title="Click or press E to close"
+        >
           <div className="npc-name">{overlay.dialog.name}</div>
           <div>{overlay.dialog.text}</div>
+          <div className="dialog-hint">[E / Y / click to close]</div>
         </div>
       )}
 

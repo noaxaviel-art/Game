@@ -274,6 +274,15 @@ kbd {
   letter-spacing: 2px;
   margin-bottom: 6px;
 }
+.dialog { cursor: pointer; transition: border-color 0.15s ease; }
+.dialog:hover { border-color: var(--acid); }
+.dialog-hint {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--acid);
+  opacity: 0.6;
+  letter-spacing: 1px;
+}
 
 /* ---------- UPGRADE OVERLAY ---------- */
 .upgrade-overlay {
