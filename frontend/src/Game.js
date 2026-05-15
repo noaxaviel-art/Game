@@ -1390,8 +1390,13 @@ export default function Game({ onExitToMenu }) {
   };
 
   const retry = () => {
-    const s = initState();
-    stateRef.current = s;
+    const s = stateRef.current;
+    if (!s) return;
+    // mutate in place so the running game loop (which has `s` captured in closure)
+    // keeps referring to the same object
+    const fresh = initState();
+    for (const k of Object.keys(s)) delete s[k];
+    Object.assign(s, fresh);
     startNextWave(s);
     setOverlay({ gameOver: false, paused: false, dialog: null, finalWave: 1, finalKills: 0, upgrades: null, muted: audioRef.current?.muted, p2Joined: false, p2Hint: false });
   };
