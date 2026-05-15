@@ -1,0 +1,51 @@
+{
+  "name": "wasteland-raider",
+  "version": "1.0.0",
+  "description": "Top-down survival shooter in the wasteland.",
+  "main": "main.js",
+  "author": "You",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "cross-env NODE_ENV=development electron .",
+    "build:web": "cd ../frontend && yarn build",
+    "dist": "yarn build:web && electron-builder",
+    "dist:win": "yarn build:web && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.you.wastelandraider",
+    "productName": "Wasteland Raider",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "../frontend/build/**/*"
+    ],
+    "extraMetadata": {
+      "main": "main.js"
+    },
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Game"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3",
+    "cross-env": "^7.0.3"
+  }
+}
